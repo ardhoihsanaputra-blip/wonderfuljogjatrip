@@ -262,7 +262,8 @@ section{padding:60px 0}h2{font-size:clamp(1.6rem,4vw,2.3rem);margin-bottom:6px}
 .sg li small{display:block;font-size:.76rem;color:var(--mut);font-weight:400;margin-top:2px}
 .sg li:last-child{border-bottom:none}.sg li:hover{background:var(--bg)}
 .map-box{margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
-.map-canvas{width:100%;height:240px;z-index:1;display:grid;place-items:center;color:var(--mut);font-size:.86rem}
+.map-canvas{width:100%;height:240px;z-index:1;color:var(--mut);font-size:.86rem}
+.map-canvas iframe{width:100%;height:100%;border:0;display:block}
 .map-meta{padding:8px 12px;font-size:.8rem;color:var(--mut);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#f8fafc;border-top:1px solid var(--line)}
 .map-meta a{color:var(--p);font-weight:700}
 .bk input[type=number].err{border-color:#dc2626;background:#fef2f2;color:#991b1b}
@@ -479,7 +480,7 @@ footer{background:var(--pd);color:#cbd5e1;padding:48px 0 22px;font-size:.92rem}f
   </div>
   <ul id="sg" class="sg" hidden></ul>
   <div class="map-box" id="puMapWrap">
-    <div id="puMap" class="map-canvas">Map loads when scrolling here or selecting pickup</div>
+    <div id="puMap" class="map-canvas"><iframe id="puMapFrame" title="Pickup location map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=-7.797000,110.370000&amp;z=13&amp;output=embed"></iframe></div>
     <div class="map-meta">
       <span id="puCoords"></span>
       <a id="puMapLink" href="https://www.google.com/maps?q=-7.797000,110.370000" target="_blank" rel="noopener">Google Maps</a>
@@ -593,8 +594,6 @@ footer{background:var(--pd);color:#cbd5e1;padding:48px 0 22px;font-size:.92rem}f
 <script>
 (function(){
 var GEOAPIFY_KEY="ef0a1bd2d2254e56b8b2469a4b93bc90";
-var LEAFLET_CSS="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-var LEAFLET_JS="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
 
 var WA="6285747180428",$=function(i){return document.getElementById(i)};
 
@@ -631,7 +630,7 @@ var I18N={
     bkWa:"Book via WhatsApp",
     bkPickup:"Pickup location (hotel / address)",puPh:"Type hotel name or address (e.g. Phoenix, Malioboro)...",
     gpsBtn:"📍 My Location",
-    mapHint:"Drag pin or tap map to adjust pickup point",openMaps:"Open in Google Maps",
+    mapHint:"Pick a suggestion above, or tap My Location — the map follows your pickup point",openMaps:"Open in Google Maps",
     minErr:function(m){return"Cannot book with 1 participant: minimum "+m+" participants required for overland tours."},
     emptyPaxErr:"Please enter the number of participants (minimum 2 for overland tours).",
     monNote:"Note: Prambanan main temple zone occasionally has Monday climbing restrictions.",
@@ -672,7 +671,7 @@ var I18N={
     bkWa:"Pesan via WhatsApp",
     bkPickup:"Lokasi jemput (hotel / alamat)",puPh:"Ketik nama hotel atau alamat (mis. Phoenix, Malioboro)...",
     gpsBtn:"📍 Lokasi Saya",
-    mapHint:"Geser pin atau ketuk peta untuk menyesuaikan titik jemput",openMaps:"Buka di Google Maps",
+    mapHint:"Pilih saran di atas, atau ketuk Lokasi Saya — peta mengikuti titik jemputmu",openMaps:"Buka di Google Maps",
     minErr:function(m){return"Tidak bisa dipesan untuk 1 peserta: paket overland minimal "+m+" pax."},
     emptyPaxErr:"Masukkan jumlah peserta terlebih dahulu (minimal 2 pax untuk paket overland).",
     monNote:"Catatan: Candi Prambanan terkadang memiliki pembatasan naik candi setiap hari Senin.",
@@ -941,9 +940,9 @@ function calc(){
   goBtn.href="https://wa.me/"+WA+"?text="+encodeURIComponent(txt);
 }
 
-/* Lazy-loaded Leaflet Map + Geoapify Autocomplete & Reverse Geocoding */
+/* Google Maps embed + Geoapify Autocomplete & Reverse Geocoding */
 var pu=$("pu"),sg=$("sg"),puCoordsEl=$("puCoords"),puMapLink=$("puMapLink"),btnGps=$("btnGps");
-var map=null,marker=null,tmo=null,abortCtrl=null,leafletLoading=false,leafletReady=false,pendingMapAction=null;
+var tmo=null,abortCtrl=null;
 
 function hasGeoapifyKey(){
   return GEOAPIFY_KEY && GEOAPIFY_KEY !== "GEOAPIFY_API_KEY_KAMU" && GEOAPIFY_KEY.trim().length > 10;
@@ -957,81 +956,22 @@ function updateMapMeta(lat,lng){
   puCoordsEl.textContent=lat.toFixed(5)+", "+lng.toFixed(5)+" · "+t.mapHint;
 }
 
-function initFreeMap(){
-  if(map||typeof L==="undefined")return;
-  var cur=selectedCoords||DEFAULT_CENTER;
-  map=L.map("puMap",{scrollWheelZoom:false}).setView([cur.lat,cur.lng],selectedCoords?16:13);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-    maxZoom:19,
-    attribution:"© OpenStreetMap"
-  }).addTo(map);
-
-  marker=L.marker([cur.lat,cur.lng],{draggable:true}).addTo(map);
-  updateMapMeta(cur.lat,cur.lng);
-
-  marker.on("dragend",function(){
-    var pos=marker.getLatLng();
-    selectedCoords={lat:pos.lat,lng:pos.lng};
-    updateMapMeta(pos.lat,pos.lng);
-    reverseFillAddress(pos.lat,pos.lng);
-    calc();
-  });
-
-  map.on("click",function(e){
-    var lat=e.latlng.lat,lng=e.latlng.lng;
-    marker.setLatLng([lat,lng]);
-    selectedCoords={lat:lat,lng:lng};
-    updateMapMeta(lat,lng);
-    reverseFillAddress(lat,lng);
-    calc();
-  });
-
-  if(typeof pendingMapAction==="function"){
-    var cb=pendingMapAction;
-    pendingMapAction=null;
-    cb();
-  }
+function updateGoogleMapEmbed(lat,lng,zoom){
+  var f=$("puMapFrame");
+  if(!f)return;
+  var url="https://www.google.com/maps?q="+lat.toFixed(6)+","+lng.toFixed(6)+"&z="+(zoom||16)+"&output=embed";
+  if(f.src!==url)f.src=url;
 }
 
-function ensureMapReady(cb){
-  if(cb)pendingMapAction=cb;
-  if(leafletReady&&typeof L!=="undefined"){
-    initFreeMap();
-    return;
-  }
-  if(leafletLoading)return;
-  leafletLoading=true;
-
-  if(!document.querySelector('link[href="'+LEAFLET_CSS+'"]')){
-    var link=document.createElement("link");
-    link.rel="stylesheet";
-    link.href=LEAFLET_CSS;
-    document.head.appendChild(link);
-  }
-
-  var sc=document.createElement("script");
-  sc.src=LEAFLET_JS;
-  sc.async=true;
-  sc.onload=function(){
-    leafletLoading=false;
-    leafletReady=true;
-    initFreeMap();
-  };
-  sc.onerror=function(){
-    leafletLoading=false;
-  };
-  document.body.appendChild(sc);
+function ensureMapReady(){
+  var cur=selectedCoords||DEFAULT_CENTER;
+  updateGoogleMapEmbed(cur.lat,cur.lng,selectedCoords?16:13);
 }
 
 function setPinLocation(lat,lng,zoom){
   selectedCoords={lat:lat,lng:lng};
   updateMapMeta(lat,lng);
-  ensureMapReady(function(){
-    if(map&&marker){
-      marker.setLatLng([lat,lng]);
-      map.setView([lat,lng],zoom||16);
-    }
-  });
+  updateGoogleMapEmbed(lat,lng,zoom||16);
 }
 
 function reverseFillAddress(lat,lng){
