@@ -3,7 +3,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://wonderfultripjogja.com/</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
@@ -34,6 +34,12 @@
       <image:loc>https://wonderfultripjogja.com/tumpak-sewu-waterfall-1.webp</image:loc>
       <image:title>Tumpak Sewu Waterfall, Bromo and Ijen Tour from Yogyakarta</image:title>
     </image:image>
+  </url>
+  <url>
+    <loc>https://wonderfultripjogja.com/articles/2026-12-01-ijen-crater-travel-guide.html</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://wonderfultripjogja.com/articles/2026-11-29-tumpak-sewu-waterfall-travel-guide.html</loc>
