@@ -1001,6 +1001,7 @@ function reverseFillAddress(lat,lng){
 }
 
 function renderSuggestionItems(items){
+  items=items.slice().sort(function(a,b){return (b.street?1:0)-(a.street?1:0);});
   sg.innerHTML="";
   items.forEach(function(item){
     if(!item||typeof item.lat!=="number"||typeof item.lng!=="number"||!item.full)return;
@@ -1047,6 +1048,7 @@ function searchPhotonFallback(q,sig){
           title:name||sub,
           sub:sub,
           full:full,
+          street:p.street||"",
           lat:Number(coords[1]),
           lng:Number(coords[0])
         }:null;
@@ -1074,6 +1076,7 @@ function searchPlaces(q){
             title:title,
             sub:sub,
             full:full,
+            street:res.street||"",
             lat:res.lat,
             lng:res.lon
           }:null;
